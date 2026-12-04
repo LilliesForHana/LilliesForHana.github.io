@@ -35,6 +35,7 @@ section.pg{position:relative;z-index:5;min-height:100svh;padding:90px 22px 60px;
 #p-home{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;max-width:none;padding-bottom:9vh}
 #p-home h1{font-size:clamp(2.7rem,12vw,5.5rem);margin:0;line-height:1.05;color:var(--gold);text-shadow:0 0 40px rgba(217,164,65,.45),0 2px 14px #000;cursor:default}
 #p-home p{margin:.4rem 0 0;font-size:1.3rem;text-shadow:0 2px 12px #000}
+#p-draw{min-height:0;padding-top:50px}
 .hint{margin-top:1.2rem;color:var(--dim);font-size:.95rem;animation:sway 3s infinite}
 h2.t{font-size:2.5rem;color:var(--gold);margin:0 0 .4em;font-weight:400}
 .card{background:var(--card);backdrop-filter:blur(6px);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:20px 22px;margin:0 0 18px;transition:border-color .4s,transform .4s}
@@ -92,7 +93,7 @@ footer{position:relative;z-index:5;text-align:center;padding:30px 20px 60px;colo
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
 <script>
 var CODE="Imissyou";
-var TX={title:"Lilies for you,\nmy love",titleAr:"زنابق الوادي، إليكِ يا حبيبتي",hint:"refresh, and a new bouquet blooms",letterH:"A letter, and a birthday",
+var TX={title:"Lilies for you,\nmy love",titleAr:"زنابق الوادي، إليكِ يا حبيبتي",hint:"refresh, and a new bouquet blooms · scroll down to draw with me",letterH:"A letter, and a birthday",
 letterEn:"Hanane, we are apart, and this is the only way I could think of to reach across it. So I planted you a garden that lives only in code. Every time you open it, the lilies of the valley grow differently, because you are never the same moment twice, and I love every one of them.\n\nI know the flower you love. It is small and bowed, and it keeps its sweetness close, a lot like you. I miss you in the quiet parts of the day most.\n\nThis is your birthday present. It is not much to hold, but everything in it is yours. I will keep adding to it, so come back often.",
 letterAr:"حنان، نحن بعيدان، وهذا الموقع هو الطريقة الوحيدة التي وجدتها لأصل إليكِ. زرعتُ لكِ حديقةً من زنابق الوادي، تنمو كل مرة بشكلٍ مختلف، لأنكِ في كل لحظة جديدة، وأنا أحبكِ في كل واحدة منها.\n\nأشتاق إليكِ في الأوقات الهادئة أكثر من غيرها. هذه هديتكِ في عيد ميلادكِ، وكل ما فيها لكِ. سأظل أضيف إليها، فعودي كثيرًا.",
 sigEn:"Your lover, hopelessly.",sigAr:"عاشقكِ، بلا أمل في الشفاء.",writingsH:"Notes and writings",series:"Missing you\nThings I love about you\nBirthday wishes",
@@ -139,7 +140,9 @@ $("#aList").onclick=e=>{var d=e.target.dataset||{};if(d.e){var n=list().find(x=>
 
 /* pages */
 var PG=["home","letter","writings","draw","admin"],entered=false;
-function route(){if(!entered)return;var h=location.hash.slice(1);if(PG.indexOf(h)<0)h="home";PG.forEach(p=>$("#p-"+p).hidden=p!==h);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+h));document.body.classList.toggle("dim",h!=="home");scrollTo(0,0);if(h==="draw")fitPad()}
+function dimr(){var h=location.hash.slice(1)||"home";document.body.classList.toggle("dim",(h!=="home"&&h!=="draw")||scrollY>innerHeight*.45)}
+addEventListener("scroll",dimr);
+function route(){if(!entered)return;var h=location.hash.slice(1);if(PG.indexOf(h)<0)h="home";var v=h==="draw"?"home":h;PG.forEach(p=>$("#p-"+p).hidden=!(p===v||(v==="home"&&p==="draw")));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+h));scrollTo(0,0);if(v==="home"){fitPad();if(h==="draw")$("#p-draw").scrollIntoView()}dimr()}
 addEventListener("hashchange",route);
 
 /* gate */
@@ -200,7 +203,7 @@ function frame(now){var T=T0?(now-T0)/1000:0;P.set(base);for(var i=0;i<SP.length
  if(T0)for(i=0;i<sparks.length;i++){var p=sparks[i];p.y-=p.v*.016;p.x+=Math.sin(T+p.p)*.25;if(p.y<0){p.y=BH;p.x=rnd(0,BW)}if(Math.sin(T*2+p.p)>-.2)dot(P,p.x,p.y,p.c,1.5)}
  cx.putImageData(IMG,0,0);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-addEventListener("pointerdown",e=>{if(!entered||location.hash.slice(1)&&location.hash!=="#home"||e.target.closest("button,a,h1"))return;toast(["You are my favourite flower.","أحبكِ.","Bloom a little for me.","اشتقت لكِ."][Math.floor(Math.random()*4)],2500)});
+addEventListener("pointerdown",e=>{if(!entered||location.hash.slice(1)&&location.hash!=="#home"||e.target.closest("button,a,h1,#pad"))return;toast(["You are my favourite flower.","أحبكِ.","Bloom a little for me.","اشتقت لكِ."][Math.floor(Math.random()*4)],2500)});
 
 /* ===== drawing: every lily different, leaves in between ===== */
 var pad=$("#pad"),px=pad.getContext("2d"),PD=Math.min(devicePixelRatio||1,2),strokes=[],sprigs=[],drawing=false,acc=0,gap=30;
@@ -222,14 +225,15 @@ function pt(e){var r=pad.getBoundingClientRect();return[e.clientX-r.left,e.clien
 pad.onpointerdown=e=>{drawing=true;try{pad.setPointerCapture(e.pointerId)}catch(_){}lastP=pt(e);strokes.push([lastP]);addSprig(lastP[0],lastP[1],-1.57);acc=0};
 pad.onpointermove=e=>{if(!drawing)return;var p=pt(e),dx=p[0]-lastP[0],dy=p[1]-lastP[1],dd=Math.hypot(dx,dy);if(dd<1)return;strokes[strokes.length-1].push(p);acc+=dd;if(acc>=gap){acc=0;gap=rnd(36,72);addSprig(p[0],p[1],Math.atan2(dy,dx))}lastP=p};
 pad.onpointerup=pad.onpointercancel=()=>{drawing=false};
-$("#clr").onclick=()=>{strokes=[];sprigs=[]};
-(function loop(now){var w=pad.width/PD,h=pad.height/PD;px.clearRect(0,0,w,h);
+var clr=0;$("#clr").onclick=()=>{if(strokes.length&&!clr)clr=performance.now()};
+(function loop(now){var w=pad.width/PD,h=pad.height/PD,gk=1;px.clearRect(0,0,w,h);
+ if(clr){var ck=Math.max(0,(now-clr)/1000);if(ck>=1){strokes=[];sprigs=[];clr=0}else{gk=1-sm((ck-.25)/.75);var zs=1+.06*(ck<.25?sm(ck/.25):gk);px.save();px.translate(w/2,h/2);px.scale(zs,zs);px.translate(-w/2,-h/2);px.globalAlpha=gk}}
  px.strokeStyle="rgba(150,180,90,.75)";px.lineWidth=2;px.lineCap=px.lineJoin="round";strokes.forEach(s=>{if(s.length<2)return;px.beginPath();px.moveTo(s[0][0],s[0][1]);for(var i=1;i<s.length;i++)px.lineTo(s[i][0],s[i][1]);px.stroke()});
- sprigs.forEach(s=>{var e=Math.min(1,(now-s.t)/900);e=e*e*(3-2*e);
+ sprigs.forEach(s=>{var e=Math.min(1,(now-s.t)/900);e=e*e*(3-2*e)*gk;
   s.l.forEach(l=>leafV(px,s.x,s.y,l.a,l.L*e,l.W,l.bend,l.g));
   var ca=Math.cos(s.a),sa=Math.sin(s.a),n=-sa,m=ca;px.strokeStyle="#7d9a58";px.lineWidth=1.6;px.beginPath();px.moveTo(s.x,s.y);for(var i=1;i<=10;i++){var q=i/10*e;px.lineTo(s.x+ca*s.Lr*q+n*s.cv*s.Lr*q*q*.6,s.y+sa*s.Lr*q+m*s.cv*s.Lr*q*q*.6)}px.stroke();
   s.b.forEach(b=>{var q=b.tt*e,bx=s.x+ca*s.Lr*q+n*s.cv*s.Lr*q*q*.6,by=s.y+sa*s.Lr*q+m*s.cv*s.Lr*q*q*.6,ox=b.sd*b.r*.8,oy=b.r*.5;px.strokeStyle="#7d9a58";px.lineWidth=1.1;px.beginPath();px.moveTo(bx,by);px.quadraticCurveTo(bx+ox,by-3,bx+ox,by+oy);px.stroke();bellV(px,bx+ox,by+oy,b.r,b.v,Math.max(0,(e-.3)/.7))})});
- requestAnimationFrame(loop)})(0);
+ if(clr)px.restore();requestAnimationFrame(loop)})(0);
 
 /* ===== ambient music ===== */
 var AC,master,playing=false;
