@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Garden admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+:root{--bg:#07060a;--ink:#f3e6c4;--gold:#d9a441;--dim:#a08a5c;--card:#140e08;color-scheme:dark;box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0,#1d130a,var(--bg));color:var(--ink);font:19px/1.6 'Cormorant Garamond',Georgia,serif;min-height:100vh;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:680px;margin:0 auto;padding:20px 18px 130px}
+h1{font:400 2.8rem/1.1 'Pinyon Script',cursive;color:var(--gold);margin:.1em 0 .2em}
+a{color:var(--gold)}
+.card{background:var(--card);border:1px solid rgba(217,164,65,.25);border-radius:6px;padding:16px 18px;margin:0 0 16px}
+.card h3{margin:0 0 .4em;font-weight:600;font-size:1.25rem;color:var(--gold)}
+input,textarea,select{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--ink);font:inherit;padding:.45em .6em;border-radius:4px;margin:.2rem 0}
+input[type=color]{padding:2px;height:2.4rem;cursor:pointer}
+input[type=range]{padding:0;accent-color:var(--gold);background:none;border:0;margin:.5rem 0}
+input[type=checkbox]{width:auto;accent-color:var(--gold);margin-right:.5em;transform:scale(1.25)}
+button{cursor:pointer;background:none;border:1px solid var(--gold);color:var(--gold);font:inherit;padding:.3em 1.2em;border-radius:99px;margin:.6rem .4rem 0 0}
+button:hover,button:focus-visible{background:var(--gold);color:#1a1006}
+button.on{background:var(--gold);color:#1a1006}
+.rw{display:block;margin:.8rem 0 0}.rw span{display:flex;justify-content:space-between;color:var(--dim);font-size:.98rem}
+.rw output{color:var(--ink)}.ck{display:block;margin:.9rem 0 0}
+.tabs{display:flex;gap:.2rem;flex-wrap:wrap;margin:.6rem 0 1rem}.tabs button{margin:0 .3rem .4rem 0;padding:.15em 1em;font-size:.98rem}
+.lb{display:block;color:var(--dim);font-size:.92rem;margin-top:.6rem}
+.w{border-top:1px solid rgba(217,164,65,.2);padding-top:.5rem;margin-top:.7rem}
+#pvbox{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid rgba(217,164,65,.25);margin:0 0 14px;padding-bottom:6px}#pvbox summary{cursor:pointer;color:var(--gold)}#pv{width:100%;height:36vh;min-height:230px;border:1px solid rgba(217,164,65,.3);border-radius:6px;background:#000;display:block}
+#bar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 35%);padding:26px 18px calc(14px + env(safe-area-inset-bottom,0px));text-align:center}
+#st{min-height:1.5em;font-size:.98rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Garden admin</h1>
+<p style="margin:0;color:var(--dim)"><a id="site" href="index.html" target="_blank">Open the site</a>. Changes on a page that is already open appear by themselves.</p>
+
+<div id="login" class="card" style="margin-top:1rem"><input id="aE" type="email" placeholder="Email" autocomplete="username"><input id="aP" type="password" placeholder="Password" autocomplete="current-password"><button id="aIn">Log in</button><div id="lerr" role="alert" style="color:#e9a0a0;min-height:1.4em;margin-top:.5rem"></div></div>
+
+<div id="app" hidden>
+<p id="diag" style="color:var(--dim);margin:.2rem 0"></p>
+<div class="tabs" id="tabs"></div>
+<details id="pvbox" open><summary>Live preview <span style="color:var(--dim);font-size:.9rem">(shows changes before you save)</span></summary>
+<div class="tabs" id="pvnav"><button data-h="home">Home</button><button data-h="letter">Letter</button><button data-h="writings">Writings</button><button data-h="draw">Draw</button></div>
+<iframe id="pv" src="index.html?preview=1" title="Live preview"></iframe></details>
+<div id="panels"></div>
+<button id="out">Log out</button>
+</div>
+<p style="color:var(--dim);font-size:.85rem;margin-top:2rem">admin build 9</p>
+</main>
+<div id="bar" hidden><div id="st" role="status"></div><button id="save">Save</button><button id="reset">Restore defaults</button><button id="dl">Download site.json</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-auth-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+<script>
+var $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+var CFG0={code:"Imissyou",autoMusic:true,vol:.8,gold:"#d9a441",ink:"#f3e6c4",nightBg:"#07060a",dayBg:"#2b1a0e",fontSize:19,grain:.34,dimBg:.3,
+ stems:13,height:1,bells:1,sparks:160,bloom:1,sway:1,glow:1,petal:"#ffffff",
+ dots:3,dotBig:.28,size:1,sprigBells:5,maxFlowers:200,spacing:1,drawBloom:.9,wind:1,drawGlow:1,showLine:true,lineColor:"#96b45a",threads:true,padH:60,letterFont:"Imperial Script",letterSize:1.7,musicMode:"Built-in ambient",shuffle:false};
+var CFG=Object.assign({},CFG0);CFG.playlist=[];
+var FONTS=["Imperial Script","Pinyon Script","Great Vibes","Italianno","Mrs Saint Delafield","Petit Formal Script","Tangerine","Allura"];
+/* [key, label, type, min, max, step] */
+var SCHEMA=[
+ {g:"Look",i:[["gold","Accent color","color"],["ink","Text color","color"],["nightBg","Night background","color"],["dayBg","Day background","color"],["fontSize","Text size (px)","range",14,28,1],["grain","Film grain","range",0,.8,.02],["dimBg","Bouquet brightness on other pages","range",0,1,.05],["letterFont","Letter and writings font","select",FONTS],["letterSize","Letter text size (rem)","range",1,3,.05]]},
+ {g:"Bouquet",i:[["stems","Number of stems","range",3,24,1],["height","Stem height","range",.5,1.4,.05],["bells","Bells per stem","range",.5,1.6,.05],["petal","Petal tint","color"],["bloom","Growing speed","range",.3,3,.1],["sway","Sway","range",0,4,.1],["glow","Golden glow","range",0,2.5,.1],["sparks","Fireflies","range",0,400,10]]},
+ {g:"Drawing",i:[["dots","Dot density (more dots, fuller flowers)","range",.5,5,.1],["dotBig","Chunky dots (0 = finest)","range",0,1,.02],["size","Flower size","range",.5,2,.05],["sprigBells","Most bells on one sprig","range",1,8,1],["spacing","Space between sprigs","range",.4,3,.05],["maxFlowers","Most flowers on the page (they all keep swaying)","range",20,600,10],["drawBloom","Bloom time (seconds)","range",.2,3,.1],["wind","Wind","range",0,4,.1],["drawGlow","Glow","range",0,2.5,.1],["padH","Drawing area height (vh)","range",30,90,1],["showLine","Show the green line","check"],["lineColor","Line color","color"],["threads","Show the golden threads","check"]]},
+ {g:"Sound and gate",i:[["autoMusic","Start the music when she enters","check"],["vol","Music volume","range",0,1,.05],["musicMode","Background music (add songs in the Playlist tab)","select",["Built-in ambient","My playlist"]],["shuffle","Shuffle the playlist","check"],["code","Secret code","text"]]}
+];
+var TX0={title:"Lilies for you,\nmy love",titleAr:"زنابق الوادي، إليكِ يا حبيبتي",hint:"refresh, and a new bouquet blooms · scroll down to draw with me",letterH:"A letter, and a birthday",
+letterEn:"Hanane, we are apart, and this is the only way I could think of to reach across it. So I planted you a garden that lives only in code. Every time you open it, the lilies of the valley grow differently, because you are never the same moment twice, and I love every one of them.\n\nI know the flower you love. It is small and bowed, and it keeps its sweetness close, a lot like you. I miss you in the quiet parts of the day most.\n\nThis is your birthday present. It is not much to hold, but everything in it is yours. I will keep adding to it, so come back often.",
+letterAr:"حنان، نحن بعيدان، وهذا الموقع هو الطريقة الوحيدة التي وجدتها لأصل إليكِ. زرعتُ لكِ حديقةً من زنابق الوادي، تنمو كل مرة بشكلٍ مختلف، لأنكِ في كل لحظة جديدة، وأنا أحبكِ في كل واحدة منها.\n\nأشتاق إليكِ في الأوقات الهادئة أكثر من غيرها. هذه هديتكِ في عيد ميلادكِ، وكل ما فيها لكِ. سأظل أضيف إليها، فعودي كثيرًا.",
+sigEn:"Your lover, hopelessly.",sigAr:"عاشقكِ، بلا أمل في الشفاء.",writingsH:"Notes and writings",series:"Missing you\nThings I love about you\nBirthday wishes",
+drawH:"Draw with me",drawP:"Draw anything with your finger. Lilies of the valley bloom along the line, each one different. · ارسمي بإصبعكِ، وستتفتح الزنابق على الخط.",
+footer:"made with a lot of missing you",egg:"Hidden in the last corner: you are the best thing that ever happened to me.",eggT:"You found one. Whatever the day, I'd choose you again. ❀ اخترتكِ مرة أخرى",
+gateH:"for Hanane",gateAr:"هذا المكان لكِ وحدكِ",gatePh:"the secret words",gateErr:"Not quite. Think of what I feel. · ليست هذه الكلمة",loaderT:"Growing something for you…",tapMsgs:"You are my favourite flower.\nأحبكِ.\nBloom a little for me.\nاشتقت لكِ."};
+var TX=Object.assign({},TX0);
+var TXM=[["title","Home title",2],["titleAr","Home title (Arabic)",1],["hint","Home small hint",1],["letterH","Letter page heading",1],["letterEn","Letter (English). Blank line = new paragraph",9],["letterAr","Letter (Arabic)",9],["sigEn","Signature (English)",1],["sigAr","Signature (Arabic)",1],["writingsH","Notes and writings heading",1],["series","Series names, one per line",4],["drawH","Draw heading",1],["drawP","Draw description",3],["footer","Footer text",1],["egg","Hidden bell message",2],["eggT","Title-tap message",2],["gateH","Gate heading",1],["gateAr","Gate line (Arabic)",1],["gatePh","Gate input hint",1],["gateErr","Wrong code message",2],["loaderT","Loading message",1],["tapMsgs","Messages when she taps the home page, one per line",5]];
+var NOTES=[{s:0,t:"The distance",b:"Distance is only the shape the missing takes. It has no say in what I feel, and what I feel is you."},{s:0,t:"المسافة",b:"المسافة مجرد شكل للاشتياق، ولا رأي لها فيما أشعر به، وما أشعر به هو أنتِ."},{s:1,t:"Your laugh",b:"I could find your laugh in a crowded room with my eyes closed. I would follow it anywhere."},{s:1,t:"ضحكتكِ",b:"أستطيع أن أجد ضحكتكِ في غرفة مزدحمة وأنا مغمض العينين، وسأتبعها إلى أي مكان."},{s:2,t:"Happy birthday",b:"May this year be as gentle and as beautiful as you are. I wish I could light the candles beside you. Until I can, here is a garden.\n\nكل عام وأنتِ بخير يا حبيبتي."}];
+
+firebase.initializeApp({apiKey:"AIzaSyChWHKn-g8tVkTOVdvPmGpahg7kGnMhgAk",authDomain:"lillies-for-hana.firebaseapp.com",projectId:"lillies-for-hana",storageBucket:"lillies-for-hana.firebasestorage.app",messagingSenderId:"660465534584",appId:"1:660465534584:web:a1fcf4a9eaf5736e330f8d"});
+var db=firebase.firestore();if(db.settings)db.settings({experimentalAutoDetectLongPolling:true,merge:true});var auth=firebase.auth(),tab=0,loaded=false,notes=[],editId=null,seeded=false;
+$("#site").href="index.html?v="+Date.now();
+var NT=SCHEMA.length,names=()=>TX.series.split("\n").map(s=>s.trim()).filter(Boolean);
+function say(m,bad){var s=$("#st");s.textContent=m;s.style.color=bad?"#e9a0a0":"var(--gold)"}
+function why(e){var c=(e&&e.code)||"";return c==="permission-denied"?"Firestore refused it. Firebase > Firestore > Rules: paste firestore.rules and press Publish.":c==="auth/operation-not-allowed"?"Email/Password sign-in is off. Firebase > Authentication > Sign-in method: enable it.":c==="auth/unauthorized-domain"?"This web address is not allowed. Firebase > Authentication > Settings > Authorized domains: add "+location.hostname+".":/^auth\/(invalid-credential|wrong-password|user-not-found|invalid-login-credentials|invalid-email)$/.test(c)?"Wrong email or password, or that user does not exist. Firebase > Authentication > Users: add it.":c==="auth/network-request-failed"?"No connection to Firebase.":c||(e&&e.message)||"unknown error"}
+function fail(e){say("Could not save. "+why(e),1)}
+var PM="";fetch("https://firestore.googleapis.com/v1/projects/lillies-for-hana/databases/(default)/documents/site/settings?key=AIzaSyChWHKn-g8tVkTOVdvPmGpahg7kGnMhgAk").then(r=>r.json().catch(()=>({})).then(j=>{var m=(j.error&&j.error.message)||"";return r.ok||(r.status===404&&!/does not exist/i.test(m))?"ok":/does not exist|not been used|disabled/i.test(m)?"nodb":r.status===403?"blocked:"+m:r.status+" "+m}),()=>"net").then(c=>{PM=c==="ok"?"The connection to Firestore works, so check that the rules are published (Firebase > Firestore > Rules) and that you are logged in.":c==="nodb"?"The Firestore database has not been created. Firebase console > Firestore Database > Create database, then paste and Publish firestore.rules.":c==="net"?"This browser cannot reach Firestore. Try another network, and turn off any VPN or ad blocker.":c.indexOf("blocked:")===0?"Google rejects the request before your rules run ("+c.slice(8)+"). Fix: (1) Firebase console > Firestore Database: if you see Create database, press it. (2) Google Cloud console > APIs and Services > Library: enable Cloud Firestore API. (3) APIs and Services > Credentials > your browser API key: allow Cloud Firestore API and add your github.io address to the allowed websites.":"Firestore said: "+c});
+function wr(p,ok){var t=setTimeout(()=>say("No answer from Firebase. "+PM,1),8000);p.then(()=>{clearTimeout(t);ok()},e=>{clearTimeout(t);fail(e)})}
+
+function row(it){var k=it[0],l=it[1],t=it[2],v=CFG[k];
+ if(t==="select")return"<label class=rw><span>"+l+"</span><select data-k="+k+">"+it[3].map(o=>"<option"+(o===v?" selected":"")+">"+o+"</option>").join("")+"</select></label>";
+ if(t==="check")return"<label class=ck><input type=checkbox data-k="+k+(v?" checked":"")+">"+l+"</label>";
+ return"<label class=rw><span>"+l+(t==="range"?"<output>"+v+"</output>":"")+"</span><input data-k="+k+" type="+t+(t==="range"?" min="+it[3]+" max="+it[4]+" step="+it[5]:"")+" value=\""+esc(v)+"\"></label>"}
+function buildCfg(){SCHEMA.forEach((g,i)=>{$("#pn"+i).innerHTML="<div class=card><h3>"+g.g+"</h3>"+g.i.map(row).join("")+"</div>"})}
+function buildTx(){$("#pn"+NT).innerHTML="<div class=card><h3>Website texts</h3>"+TXM.map(m=>"<label class=lb>"+m[1]+"</label><textarea rows="+m[2]+" data-t="+m[0]+"></textarea>").join("")+"</div>";
+ document.querySelectorAll("[data-t]").forEach(t=>t.value=TX[t.dataset.t]||"")}
+function buildNotes(){var S=names();$("#nS").innerHTML=S.map((s,i)=>"<option value="+i+">"+esc(s)+"</option>").join("");
+ $("#imp").hidden=notes.length>0||seeded;
+ $("#aList").innerHTML=notes.map(n=>"<div class=w><b>"+esc(n.t)+"</b> <span class=lb style='display:inline'>"+esc(S[n.s]||"")+"</span><br><button data-e='"+n.id+"'>Edit</button><button data-d='"+n.id+"'>Delete</button></div>").join("")||"<p style='color:var(--dim)'>No writings yet.</p>"}
+
+/* skeleton */
+$("#tabs").innerHTML=SCHEMA.map((g,i)=>"<button data-tab="+i+">"+g.g+"</button>").join("")+"<button data-tab="+NT+">Texts</button><button data-tab="+(NT+1)+">Writings</button><button data-tab="+(NT+2)+">Playlist</button>";
+$("#panels").innerHTML=SCHEMA.map((g,i)=>"<div id=pn"+i+" hidden></div>").join("")+"<div id=pn"+NT+" hidden></div>"+
+"<div id=pn"+(NT+1)+" hidden><div class=card><h3>Writing</h3><input id=nT placeholder=Title><select id=nS></select><textarea id=nB rows=6 placeholder='Write here, Arabic or English'></textarea><button id=nAdd>Publish</button><button id=nCancel hidden>Cancel edit</button></div><div class=card><h3>All writings</h3><button id=imp hidden>Import the starter writings</button><div id=aList></div></div></div>"+
+"<div id=pn"+(NT+2)+" hidden><div class=card><h3>Playlist</h3><p class=lb style='line-height:1.5;margin:0 0 .5rem'>Add songs as links to audio files (mp3, m4a, ogg or wav). Easiest: upload your songs into a folder named <b>music</b> in your GitHub repository, then use a link like <b>music/song.mp3</b>. YouTube and Spotify links cannot play here. To use the playlist, set Background music to My playlist in the Sound and gate tab, then Save.</p><label class=lb>Pick a file from your computer (this only fills the boxes below; it does not upload the song)</label><input id=pF type=file accept='audio/*'><label class=lb>Song name</label><input id=pT placeholder='Song name'><label class=lb>File link</label><input id=pU placeholder='music/song.mp3 or https://...'><button id=pAdd>Add to playlist</button></div><div class=card><h3>Songs</h3><div id=pL></div><button id=pS>Stop test</button></div></div>";
+function show(i){tab=i;document.querySelectorAll("#panels>div").forEach((p,j)=>p.hidden=j!==i);document.querySelectorAll("#tabs button").forEach((b,j)=>b.classList.toggle("on",j===i));$("#bar").hidden=i===NT+1;$("#reset").hidden=i>=NT;say("")}
+$("#tabs").onclick=e=>{if(e.target.dataset.tab)show(+e.target.dataset.tab)};
+
+/* live preview: the page in the frame follows every change instantly, before saving */
+var pq=0;function pvSend(){if(pq)return;pq=requestAnimationFrame(()=>{pq=0;var w=$("#pv").contentWindow;if(w)w.postMessage({k:"all",cfg:CFG,tx:TX},"*")})}
+$("#pv").onload=()=>setTimeout(pvSend,150);
+$("#pvnav").onclick=e=>{var h=e.target.dataset.h;if(h){try{$("#pv").contentWindow.location.hash=h}catch(_){}}};
+$("#dl").onclick=()=>{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({cfg:CFG,tx:TX},null,1)],{type:"application/json"}));a.download="site.json";a.click();say("Downloaded. Put site.json next to index.html in your repo.")};
+/* settings controls */
+$("#panels").addEventListener("input",e=>{var el=e.target,k=el.dataset.k;if(el.dataset.t){TX[el.dataset.t]=el.value;say("Not saved yet.");return pvSend()}if(!k)return;pvSend();CFG[k]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;var o=el.parentNode.querySelector("output");if(o)o.textContent=el.value;say("Not saved yet.")});
+$("#reset").onclick=()=>{Object.keys(CFG0).forEach(k=>{if(SCHEMA[tab].i.some(it=>it[0]===k))CFG[k]=CFG0[k]});buildCfg();pvSend();say("Defaults restored for this tab. Press Save to apply.")};
+$("#save").onclick=()=>{
+ if(tab<NT||tab===NT+2)wr(db.doc("site/settings").set(CFG,{merge:true}),()=>say("Saved. An open site updates by itself."));
+ else{var o={};document.querySelectorAll("[data-t]").forEach(t=>o[t.dataset.t]=t.value);wr(db.doc("site/content").set(o,{merge:true}),()=>{Object.assign(TX,o);buildNotes();say("Saved. An open site updates by itself.")})}};
+
+/* writings */
+function endEdit(){editId=null;$("#nT").value=$("#nB").value="";$("#nAdd").textContent="Publish";$("#nCancel").hidden=true}
+$("#nCancel").onclick=endEdit;
+$("#nAdd").onclick=()=>{var n={s:+$("#nS").value,t:$("#nT").value.trim(),b:$("#nB").value.trim()};if(!n.t||!n.b)return say("Add a title and some words first.",1);
+ var q=editId?db.collection("notes").doc(editId).update(n):db.collection("notes").add(Object.assign({ts:firebase.firestore.FieldValue.serverTimestamp()},n));
+ q.then(()=>{say(editId?"Updated.":"Published.");endEdit()},fail)};
+$("#aList").onclick=e=>{var d=e.target.dataset||{};
+ if(d.e){var n=notes.find(x=>x.id===d.e);if(!n)return;editId=n.id;$("#nT").value=n.t;$("#nB").value=n.b;$("#nS").value=n.s;$("#nAdd").textContent="Save changes";$("#nCancel").hidden=false;scrollTo(0,0)}
+ if(d.d&&confirm("Delete this writing for good?"))db.collection("notes").doc(d.d).delete().then(()=>say("Deleted."),fail)};
+$("#imp").onclick=()=>{var b=db.batch();NOTES.forEach((n,i)=>b.set(db.collection("notes").doc(),Object.assign({ts:firebase.firestore.Timestamp.fromMillis(Date.now()+i)},n)));b.set(db.doc("site/content"),{seeded:true},{merge:true});b.commit().then(()=>{seeded=true;say("Starter writings imported.")},fail)};
+
+/* playlist */
+var TA=null;
+function buildPl(){var L=CFG.playlist=Array.isArray(CFG.playlist)?CFG.playlist:[];$("#pL").innerHTML=L.map((t,i)=>"<div class=w><b>"+(i+1)+". "+esc(t.t||"Untitled")+"</b><br><span class=lb style='display:inline'>"+esc(t.u)+"</span><br><button data-pu="+i+">Up</button><button data-pd="+i+">Down</button><button data-pp="+i+">Test</button><button data-px="+i+">Delete</button></div>").join("")||"<p style='color:var(--dim)'>No songs yet.</p>"}
+function stopTest(){if(TA){TA.pause();TA=null}}
+$("#pF").onchange=e=>{var f=e.target.files[0];if(!f)return;var n=f.name.replace(/\s+/g,"-");$("#pT").value=f.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");$("#pU").value="music/"+n;say("Now upload "+n+" into the music folder of your GitHub repository"+(n!==f.name?" (rename it so spaces become dashes)":"")+".")};
+$("#pAdd").onclick=()=>{var u=$("#pU").value.trim(),t=$("#pT").value.trim();if(!u)return say("Add the file link first.",1);buildPl();CFG.playlist.push({t:t||u.split("/").pop(),u:u});$("#pT").value=$("#pU").value=$("#pF").value="";buildPl();pvSend();say("Added. Press Save to apply.")};
+$("#pS").onclick=()=>{stopTest();say("")};
+$("#pL").onclick=e=>{var d=e.target.dataset,L=CFG.playlist,i;
+ if(d.pu!==undefined){i=+d.pu;if(i>0)L.splice(i-1,2,L[i],L[i-1])}
+ else if(d.pd!==undefined){i=+d.pd;if(i<L.length-1)L.splice(i,2,L[i+1],L[i])}
+ else if(d.px!==undefined)L.splice(+d.px,1);
+ else if(d.pp!==undefined){stopTest();var t=L[+d.pp];TA=new Audio(t.u);TA.play().then(()=>say("Playing: "+(t.t||t.u))).catch(()=>say("This link does not play. Check the file name and that the file is uploaded.",1));return}
+ else return;buildPl();say("Not saved yet.")};
+/* auth + load */
+$("#aIn").onclick=()=>{$("#lerr").textContent="";auth.signInWithEmailAndPassword($("#aE").value.trim(),$("#aP").value).catch(e=>$("#lerr").textContent=why(e))};
+if(location.protocol==="file:")$("#lerr").textContent="Open this page from your website address. Firebase login does not work from a file on your computer.";
+$("#out").onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{$("#login").hidden=!!u;$("#app").hidden=!u;if(!u){$("#bar").hidden=true;return}
+ var dg=$("#diag"),dn=0,who="Logged in as "+u.email+". ";dg.style.color="var(--dim)";dg.textContent=who+"Checking that Firestore accepts writes…";
+ db.doc("site/_check").set({t:Date.now()}).then(()=>{dn=1;dg.style.color="var(--dim)";dg.textContent=who+"Firestore accepts writes."},e=>{dn=1;dg.style.color="#e9a0a0";dg.textContent=who+"Firestore blocked a write. "+why(e)});
+ setTimeout(()=>{if(!dn){dg.style.color="#e9a0a0";dg.textContent=who+"Firestore is not answering. "+(PM||"Still checking the connection…")}},6000);
+ if(loaded){show(tab);return}loaded=true;
+ Promise.all([db.doc("site/settings").get(),db.doc("site/content").get()]).then(r=>{if(r[0].exists)Object.assign(CFG,r[0].data());if(r[1].exists){Object.assign(TX,r[1].data());seeded=!!r[1].data().seeded}
+  buildCfg();buildTx();buildNotes();buildPl();show(0);pvSend()},e=>{buildCfg();buildTx();buildNotes();buildPl();show(0);pvSend();fail(e)});
+ db.collection("notes").orderBy("ts").onSnapshot(s=>{notes=s.docs.map(d=>Object.assign({id:d.id},d.data()));buildNotes()},fail)});
+</script>
+</body>
+</html>
