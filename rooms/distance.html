@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The distance</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Aref+Ruqaa&family=Cormorant+Garamond&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#06060a;color:#f3e6c4;font-family:'Cormorant Garamond',serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.back{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;z-index:10;color:#f3e6c4;text-decoration:none;border:1px solid rgba(243,230,196,.5);border-radius:99px;padding:.15em .85em;background:rgba(6,6,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#ui{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;padding:0 16px}
+#thought{font:1.55rem/1.3 'Pinyon Script','Aref Ruqaa',cursive;color:#ffd9a0;min-height:2.6em;transition:opacity 1.2s;text-shadow:0 0 12px rgba(0,0,0,.7)}
+#cnt{display:flex;justify-content:center;gap:clamp(10px,4vw,30px);margin-top:.4rem}
+#cnt div{min-width:3.2em}
+#cnt b{display:block;font:400 clamp(1.8rem,7vw,2.8rem)/1 'Cormorant Garamond',serif;color:#fff3d6;font-variant-numeric:tabular-nums}
+#cnt span{font-size:.8rem;letter-spacing:.2em;text-transform:uppercase;color:#a08a5c}
+#lbl{margin-top:.5rem;color:#a08a5c;font-style:italic}
+</style>
+</head>
+<body>
+<a class="back" href="../index.html" aria-label="Back">&larr;</a>
+<canvas id="c"></canvas>
+<div id="ui"><div id="thought"></div><div id="cnt"><div><b id="d">0</b><span>days</span></div><div><b id="h">0</b><span>hours</span></div><div><b id="m">0</b><span>min</span></div><div><b id="s">0</b><span>sec</span></div></div><div id="lbl"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+<script src="defaults.js"></script>
+<script src="lib.js"></script>
+<script>
+/* Dots: everything is made of tiny dots, like the pointillist lilies. Two clusters, a thin arc of dots, and a heartbeat travelling between them. */
+var cv=$("#c"),g=cv.getContext("2d"),W,H,A,B,Cc,stars=[],cl1=[],cl2=[],since=0,lastIdx=-1;
+function rr(s){var x=Math.sin(s*127.1)*43758.5453;return x-Math.floor(x)}
+function gauss(s){return(rr(s)+rr(s+.37)+rr(s+.71)-1.5)*.8}
+function layout(){W=cv.width=innerWidth;H=cv.height=innerHeight;
+ if(W>=H){A=[W*.17,H*.55];B=[W*.83,H*.4];Cc=[W*.5,H*.08]}else{A=[W*.24,H*.56];B=[W*.76,H*.28];Cc=[W*.5,H*.2]}
+ stars=[];for(var i=0;i<170;i++)stars.push([rr(i)*W,rr(i+999)*H,.5+rr(i+55)*1.4,rr(i+7)*6]);
+ cl1=[];cl2=[];var rad=Math.max(20,Math.min(34,W/16));for(i=0;i<260;i++){cl1.push([gauss(i*3.1)*rad,gauss(i*3.1+50)*rad,rr(i+3)]);cl2.push([gauss(i*2.3+9)*rad,gauss(i*2.3+80)*rad,rr(i+9)])}}
+function P(t){var u=1-t;return[u*u*A[0]+2*u*t*Cc[0]+t*t*B[0],u*u*A[1]+2*u*t*Cc[1]+t*t*B[1]]}
+function dot(x,y,r){g.beginPath();g.arc(x,y,r,0,6.283);g.fill()}
+function glow(x,y,r,col,a){var gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,"rgba("+col+","+a+")");gr.addColorStop(1,"rgba("+col+",0)");g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
+function beat(t,ph){var d=(t-ph)/.07;return Math.exp(-d*d)}
+function frame(now){requestAnimationFrame(frame);var T=now/1000;g.clearRect(0,0,W,H);
+ g.fillStyle="#06060a";g.fillRect(0,0,W,H);
+ stars.forEach(function(s){g.fillStyle="rgba(255,240,215,"+(.2+.35*Math.abs(Math.sin(T*.6+s[3])))+")";dot(s[0],s[1],s[2])});
+ var cyc=T*.16,k=Math.floor(cyc),ph=cyc-k,fwd=k%2===0,pos=fwd?ph:1-ph,pulse=Math.pow(Math.max(0,Math.sin(T*3.0)),4);
+ var N=150,i;
+ for(i=0;i<N;i++){var t=i/(N-1),p=P(t),inten=beat(t,pos)+.55*beat(t,pos+(fwd?-.1:.1));
+  g.fillStyle="rgba(255,"+Math.round(225-t*55)+","+Math.round(180+t*10)+","+(.2+.75*Math.min(1,inten))+")";dot(p[0],p[1],1.1+2.4*Math.min(1,inten))}
+ var near=pos<.12?1-pos/.12:0,far=pos>.88?(pos-.88)/.12:0;
+ [[A,cl1,"255,236,196",fwd?near:0],[B,cl2,"255,170,190",fwd?0:near]].forEach(function(c,ci){
+  var o=c[0],cl=c[1],col=c[2],e=c[3]+(ci?far*(fwd?1:0):0);
+  glow(o[0],o[1],70,col,.16+.22*pulse+.25*e);
+  cl.forEach(function(d,j){var a=T*.12*(j%3?1:-1),x=o[0]+d[0]*Math.cos(a)-d[1]*Math.sin(a)*.3,y=o[1]+d[1]*Math.cos(a)+d[0]*Math.sin(a)*.3;
+   g.fillStyle="rgba("+col+","+(.35+.5*d[2])+")";dot(x,y,.8+d[2]*1.3*(1+.18*pulse))})});
+ var mid=P(.5);g.textAlign="center";g.fillStyle="rgba(255,225,170,.92)";g.font="1.9rem 'Pinyon Script','Aref Ruqaa',cursive";
+ g.fillText(R.get("km")+" km",mid[0],mid[1]-26);
+ g.font="1.7rem 'Pinyon Script','Aref Ruqaa',cursive";g.fillStyle="rgba(255,236,196,.9)";g.fillText(R.get("me"),A[0],A[1]+68);g.fillStyle="rgba(255,190,205,.9)";g.fillText(R.get("her"),B[0],B[1]+68)}
+function tick(){var ms=Math.max(0,Date.now()-since),s=Math.floor(ms/1000);
+ $("#d").textContent=Math.floor(s/86400);$("#h").textContent=Math.floor(s%86400/3600);$("#m").textContent=Math.floor(s%3600/60);$("#s").textContent=s%60}
+function thought(){var L=R.lines("thoughts");if(!L.length)return;var idx=Math.floor(new Date().getHours()*L.length/24);if(idx===lastIdx&&$("#thought").textContent)return;lastIdx=idx;
+ var el=$("#thought");el.style.opacity=0;setTimeout(function(){el.textContent=L[idx];el.style.opacity=1},500)}
+function render(){var d=new Date((R.get("since")||"").replace(" ","T"));since=isNaN(d)?Date.now()-20*864e5:d.getTime();$("#lbl").textContent=R.get("label");lastIdx=-1;thought();tick()}
+R.init("distance",render);layout();addEventListener("resize",layout);setInterval(tick,1000);setInterval(thought,60000);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

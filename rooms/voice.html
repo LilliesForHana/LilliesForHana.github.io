@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voicemails</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:#010503;color:#b6ffd2;font:15px/1.5 'DejaVu Sans Mono',Menlo,Consolas,monospace}
+#rain{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:max(76px,env(safe-area-inset-top)) 18px 60px}
+h1{margin:0 0 .3em;font-size:1.05rem;font-weight:400;color:#3dff94;letter-spacing:.06em;text-shadow:0 0 10px rgba(61,255,148,.6)}
+#meta{color:rgba(182,255,210,.55);margin-bottom:1.4em;font-size:.85rem}
+.vm{border:1px solid rgba(61,255,148,.35);background:rgba(0,12,6,.82);margin-bottom:12px;border-radius:4px}
+.row{display:flex;gap:.8em;align-items:center;width:100%;padding:.85em .9em;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row:hover,.row:focus-visible{background:rgba(61,255,148,.1)}
+.dot{color:#3dff94;text-shadow:0 0 8px #3dff94;flex:none}
+.when{color:rgba(182,255,210,.5);flex:none}
+.ttl{flex:1;color:#eafff2}
+.dur{color:rgba(182,255,210,.55);flex:none}
+.viz{display:block;width:100%;height:78px}
+.prog{padding:.2em .9em .75em;color:rgba(61,255,148,.8);font-size:.82rem;white-space:pre;overflow:hidden}
+.err{padding:.2em .9em .8em;color:#ff9a8c;font-size:.82rem}
+.vm.play{border-color:#3dff94;box-shadow:0 0 18px rgba(61,255,148,.25)}
+.back{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;z-index:10;color:#3dff94;text-decoration:none;border:1px solid rgba(61,255,148,.6);border-radius:3px;padding:.1em .8em;background:rgba(1,5,3,.85)}
+#foot{color:rgba(182,255,210,.4);font-size:.8rem;margin-top:1.6em}
+</style>
+</head>
+<body>
+<a class="back" href="../index.html" aria-label="Back">&lt;-</a>
+<canvas id="rain"></canvas>
+<main><h1>VOICEMAIL //</h1><div id="meta"></div><div id="list"></div><div id="foot">tap a message to play it. tap again to stop.</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+<script src="defaults.js"></script>
+<script src="lib.js"></script>
+<script>
+/* Binary: a rain of 0s and 1s, and your voice drawn as columns of digits. */
+var rc=$("#rain"),rg=rc.getContext("2d"),cols=[],CH=14,AC=null,cur=null,items=[],raf=0;
+function rsize(){rc.width=innerWidth;rc.height=innerHeight;cols=[];for(var i=0;i<Math.ceil(innerWidth/CH);i++)cols.push(Math.random()*innerHeight/CH)}
+rsize();addEventListener("resize",rsize);
+setInterval(function(){rg.fillStyle="rgba(1,5,3,.14)";rg.fillRect(0,0,rc.width,rc.height);rg.font=CH+"px monospace";
+ cols.forEach(function(y,i){var x=i*CH;rg.fillStyle="rgba(150,255,190,.85)";rg.fillText(Math.random()<.5?"0":"1",x,y*CH);rg.fillStyle="rgba(0,200,90,.4)";rg.fillText(Math.random()<.5?"0":"1",x,(y-1)*CH);
+  if(y*CH>rc.height&&Math.random()>.975)cols[i]=0;else cols[i]=y+.5+Math.random()*.2});rg.globalAlpha=1},66);
+function fmt(s){s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")}
+function bar(p){var n=34,k=Math.round(p*n),s="[",i;for(i=0;i<n;i++)s+=i<k?"1":"0";return s+"]"}
+function stop(){if(cur){cur.a.pause();cur.a.currentTime=0;cur.el.classList.remove("play");cur.viz.hidden=true;cur.pr.textContent="";cur=null}}
+function ensureCtx(it){if(it.an||it.noan)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();var s=AC.createMediaElementSource(it.a);it.an=AC.createAnalyser();it.an.fftSize=128;s.connect(it.an);it.an.connect(AC.destination);it.data=new Uint8Array(it.an.frequencyBinCount)}catch(e){it.noan=true;it.an=null}}
+function vizLoop(){cancelAnimationFrame(raf);if(!cur)return;var it=cur,c=it.viz,x=c.getContext("2d"),w=c.width=c.clientWidth,h=c.height=78,n=Math.floor(w/11),i,j,T=performance.now()/1000;
+ x.clearRect(0,0,w,h);x.font="11px monospace";
+ if(it.an){it.an.getByteFrequencyData(it.data)}
+ for(i=0;i<n;i++){var v=it.an?it.data[Math.floor(i/n*it.data.length*.7)]/255:(.35+.35*Math.sin(T*3+i*.6)*Math.sin(T*1.7+i*.21)+.15*Math.random()),rows=Math.max(1,Math.round(v*6));
+  for(j=0;j<rows;j++){x.fillStyle=j===rows-1?"rgba(220,255,235,.95)":"rgba(61,255,148,"+(.35+.5*j/rows)+")";x.fillText(Math.random()<.5?"0":"1",i*11,h-4-j*12)}}
+ it.pr.textContent=bar(it.a.duration?it.a.currentTime/it.a.duration:0)+"  "+fmt(it.a.currentTime)+" / "+fmt(it.a.duration||0);
+ raf=requestAnimationFrame(vizLoop)}
+function build(){
+ var L=R.lines("list"),host=$("#list");host.innerHTML="";items=[];stop();
+ $("#meta").textContent="from: "+R.get("from")+"   //   "+L.length+" new message"+(L.length===1?"":"s");
+ L.forEach(function(line,i){var p=line.split("|"),title=p[0].trim(),url=(p[1]||"").trim(),T=["23:41","00:12","01:07","02:33","03:18","23:58"][i%6];
+  var el=document.createElement("div");el.className="vm";
+  el.innerHTML='<button class="row"><span class="dot">&#9679;</span><span class="when">'+T+'</span><span class="ttl"></span><span class="dur">--:--</span></button><canvas class="viz" hidden></canvas><div class="prog"></div><div class="err" hidden></div>';
+  el.querySelector(".ttl").textContent=title;host.appendChild(el);
+  var it={el:el,viz:el.querySelector(".viz"),pr:el.querySelector(".prog"),er:el.querySelector(".err"),a:new Audio(),url:url};
+  it.a.preload="metadata";it.a.src=/\s/.test(url)?encodeURI(url):url;
+  it.a.onloadedmetadata=function(){el.querySelector(".dur").textContent=fmt(it.a.duration)};
+  it.a.onerror=function(){it.er.hidden=false;it.er.textContent="no recording found at "+url+" . upload the file to the voice folder of your repository.";el.querySelector(".dot").style.opacity=.25};
+  it.a.onended=function(){stop()};
+  el.querySelector(".row").onclick=function(){if(cur===it){stop();return}stop();ensureCtx(it);it.er.hidden=true;it.a.play().then(function(){cur=it;el.classList.add("play");it.viz.hidden=false;el.querySelector(".dot").style.opacity=1;vizLoop()}).catch(function(){it.er.hidden=false;it.er.textContent="could not play "+url+" . check the file name and that it is uploaded."})};
+  items.push(it)})}
+R.init("voice",build);
+</script>
+</body>
+</html>

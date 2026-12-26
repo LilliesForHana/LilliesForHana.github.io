@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The empty room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#0b0c1a;color:#fff1e8;font-family:'Press Start 2P',monospace}
+body{display:flex;flex-direction:column;align-items:center;padding:max(60px,env(safe-area-inset-top)) 10px 24px;min-height:100vh}
+#scene{width:min(96vw,960px);aspect-ratio:160/96;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid #fff1e8;box-shadow:0 0 0 4px #0b0c1a,0 0 0 8px #5f574f;background:#000;cursor:pointer;touch-action:manipulation}
+#box{width:min(96vw,960px);margin-top:18px;min-height:112px;border:4px solid #fff1e8;box-shadow:0 0 0 4px #0b0c1a,0 0 0 8px #5f574f;background:#14172e;padding:16px 18px;font-size:clamp(9px,2.4vw,12px);line-height:2;position:relative}
+#box i{position:absolute;right:14px;bottom:8px;font-style:normal;color:#ffec27;animation:bl .8s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+#hint{margin-top:14px;font-size:9px;color:#83769c}
+.back{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;z-index:10;color:#fff1e8;text-decoration:none;border:3px solid #fff1e8;padding:.35em .8em;background:#0b0c1a;font-size:10px}
+</style>
+</head>
+<body>
+<a class="back" href="../index.html" aria-label="Back">&lt;</a>
+<canvas id="scene" width="160" height="96"></canvas>
+<div id="box"><span id="txt"></span><i id="arr" hidden>&#9660;</i></div>
+<div id="hint"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-firestore-compat.min.js"></script>
+<script src="defaults.js"></script>
+<script src="lib.js"></script>
+<script>
+/* 8-bit: a pixel room drawn with rectangles on a 160x96 canvas, scaled up without smoothing. Tap objects to read what they say. */
+var cv=$("#scene"),g=cv.getContext("2d"),F=0,hover=-1,ti=null;
+var C={wall:"#1b2038",wall2:"#202744",base:"#0f1224",f1:"#3b2a30",f2:"#33242a",seam:"#241a1f",win:"#6b4a3a",sill:"#8a5c44",sky1:"#0a0f2e",sky2:"#141c4a",rain:"#5b79c0",moon:"#f4e9b4",table:"#8b5a3c",tableh:"#a9724a",leg:"#6a432c",lamp:"#ffe27a",lampd:"#c9a14a",cup:"#f4f0e6",tea:"#c46a3a",cold:"#7a5a52",skin:"#f0b890",hair:"#2b2233",sweat:"#5b6ea3",chair:"#4a3328",chair2:"#2a2230",scarf:"#d94f6a",frame:"#c08a5a",white:"#fff1e8"};
+function px(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+var OBJ=[{x:76,y:44,w:18,h:26},{x:52,y:58,w:14,h:12},{x:101,y:58,w:14,h:12},{x:122,y:54,w:20,h:38},{x:102,y:12,w:44,h:42},{x:16,y:16,w:24,h:22}];
+function glow(cx,cy,R){var x,y;for(y=cy-R;y<cy+R;y++)for(x=cx-R;x<cx+R;x++){if(x<0||y<0||x>=160||y>=96)continue;var d=Math.hypot(x-cx,(y-cy)*1.15)/R;if(d>=1)continue;var k=1-d;
+  var on=k>.62||(k>.4&&((x+y)&1)===0)||(k>.2&&(x&1)===0&&(y&1)===0)||(k>.05&&x%4===0&&y%4===0);if(on)px(x,y,1,1,y<66?(k>.62?"#5c4a58":"#4b3d4f"):(k>.62?"#6b4a46":"#563c40"))}}
+function scene(){
+ var x,y,i;px(0,0,160,66,C.wall);for(x=0;x<160;x+=8)px(x,0,2,64,C.wall2);px(0,64,160,2,C.base);
+ for(y=66;y<96;y+=6){px(0,y,160,6,((y/6)|0)%2?C.f1:C.f2);px(0,y,160,1,C.seam)}
+ glow(84,56,36+Math.round(Math.sin(F*.13)*1.2));
+ px(104,14,40,38,C.win);px(106,16,36,34,C.sky1);px(106,33,36,17,C.sky2);
+ [[109,19],[116,24],[128,19],[138,28],[112,39],[134,41]].forEach(function(s,j){if((F+j*9)%48<38)px(s[0],s[1],1,1,C.white)});
+ px(131,20,6,6,C.moon);px(130,21,8,4,C.moon);px(133,20,3,2,"#fff7d6");
+ for(i=0;i<16;i++){var rx=108+((i*53)%32),ry=16+((i*29+F*2)%32);if(rx!==123&&rx!==124)px(rx,ry,1,3,C.rain)}
+ px(123,16,2,34,C.win);px(106,32,36,2,C.win);px(102,50,44,3,C.sill);
+ px(18,18,20,18,C.frame);px(20,20,16,14,"#16323a");
+ ["..XX.XX..",".XXXXXXX.",".XXXXXXX.","..XXXXX..","...XXX...","....X...."].forEach(function(r,ry){for(var rx=0;rx<9;rx++)if(r.charAt(rx)==="X")px(23+rx,23+ry,1,1,"#ff77a8")});
+ px(36,68,88,3,C.table);px(36,68,88,1,C.tableh);px(40,71,4,15,C.leg);px(116,71,4,15,C.leg);px(36,86,88,2,"#2a1d22");
+ px(24,56,3,24,C.chair);px(24,77,16,3,C.chair);px(25,80,2,10,C.chair);px(37,80,2,10,C.chair);
+ px(137,56,3,24,C.chair2);px(124,77,16,3,C.chair2);px(125,80,2,10,C.chair2);px(137,80,2,10,C.chair2);
+ px(137,58,3,14,C.scarf);px(138,72,2,7,"#b03d56");
+ var bob=((F/40)|0)%6===0?1:0,blink=(F%190)<8;
+ px(27,64,11,13,C.sweat);px(37,67,15,3,C.sweat);px(51,67,3,3,C.skin);
+ px(29,56+bob,7,3,C.hair);px(29,58+bob,7,6,C.skin);px(31,60+bob,1,1,blink?C.skin:C.hair);px(34,60+bob,1,1,blink?C.skin:C.hair);px(30,63+bob,5,1,"#c98a6a");
+ px(79,65,10,3,C.lampd);px(83,56,2,9,C.lampd);
+ for(i=0;i<11;i++){var w=8+Math.round(i*.8);px(84-(w>>1),46+i,w,1,i<3?"#fff3b0":C.lamp)}
+ px(54,62,8,6,C.cup);px(55,62,6,1,C.tea);px(62,63,2,3,C.cup);px(63,64,1,1,"#14172e");
+ for(i=0;i<3;i++){var sy=60-(((F/7)|0)+i*3)%7,sx=57+(((F/11)|0)+i)%2*2;px(sx,sy,1,1,"#9aa3bd")}
+ px(103,62,8,6,"#e8d8d8");px(104,62,6,1,C.cold);px(111,63,2,3,"#e8d8d8");px(112,64,1,1,"#14172e");
+ if(hover>=0){var o=OBJ[hover];if((F>>3)%2===0){for(x=o.x;x<o.x+o.w;x+=2){px(x,o.y,1,1,C.white);px(x,o.y+o.h-1,1,1,C.white)}for(y=o.y;y<o.y+o.h;y+=2){px(o.x,y,1,1,C.white);px(o.x+o.w-1,y,1,1,C.white)}}}
+}
+function loop(){requestAnimationFrame(loop);F++;scene()}
+function pick(e){var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*160,y=(e.clientY-r.top)/r.height*96,i;for(i=OBJ.length-1;i>=0;i--){var o=OBJ[i];if(x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)return i}return -1}
+function say(s){clearInterval(ti);var el=$("#txt"),i=0;$("#arr").hidden=true;el.textContent="";ti=setInterval(function(){el.textContent=s.slice(0,++i);if(i>=s.length){clearInterval(ti);$("#arr").hidden=false}},28)}
+cv.onpointermove=function(e){hover=pick(e)};cv.onpointerleave=function(){hover=-1};
+cv.onpointerdown=function(e){var i=pick(e);hover=i;if(i>=0){var L=R.lines("talk");say(L[i]||"...")}};
+R.init("room",function(){$("#hint").textContent=R.get("hint");if(!$("#txt").textContent)say("...the room is quiet.")});
+loop();
+</script>
+</body>
+</html>
